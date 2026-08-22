@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="ta">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aarthi Clinic — Callback Request</title>
+<style>
+  :root{
+    --bg:#0f1720; --card:#18232e; --line:#2a3a49; --ink:#eef4f8;
+    --muted:#9fb3c4; --accent:#28c07a; --accent-ink:#04140c; --err:#ff6b6b;
+  }
+  *{box-sizing:border-box}
+  /* Plain block layout on purpose. Any vertical centring (flex align-items,
+     grid place-items, auto margins) clips the bottom of a card taller than the
+     viewport — and how tall that is depends on the reader's browser zoom, which
+     we cannot predict. Top-aligned + natural page scroll always works. */
+  body{
+    margin:0; padding:20px 16px 48px;
+    background:var(--bg); color:var(--ink);
+    font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans Tamil",sans-serif;
+  }
+  .card{width:100%; max-width:420px; margin:0 auto;
+        background:var(--card); border:1px solid var(--line);
+        border-radius:16px; padding:24px 20px}
+  h1{margin:0 0 4px; font-size:21px; letter-spacing:-.01em}
+  .sub{margin:0 0 16px; color:var(--muted); font-size:13.5px}
+  label{display:block; margin:12px 0 5px; font-size:13px; color:var(--muted)}
+  input,textarea{
+    width:100%; padding:11px 13px; border-radius:10px; border:1px solid var(--line);
+    background:#0e1821; color:var(--ink); font:inherit; font-size:16px; /* 16px stops iOS zoom */
+  }
+  input:focus,textarea:focus{outline:2px solid var(--accent); outline-offset:1px; border-color:transparent}
+  textarea{min-height:60px; resize:vertical}
+  button{
+    width:100%; margin-top:18px; padding:14px; border:0; border-radius:10px;
+    background:var(--accent); color:var(--accent-ink); font:inherit; font-weight:700;
+    font-size:16px; cursor:pointer;
+  }
+  button:disabled{opacity:.55; cursor:progress}
+  .note{margin-top:11px; font-size:12.5px; color:var(--muted); text-align:center}
+  .out{margin-top:14px; padding:13px; border-radius:10px; font-size:14.5px; display:none}
+  .ok{display:block; background:rgba(40,192,122,.12); border:1px solid var(--accent)}
+  .bad{display:block; background:rgba(255,107,107,.1); border:1px solid var(--err); color:#ffc9c9}
+  .ring{font-size:17px; font-weight:700; color:var(--accent)}
+</style>
+</head>
+<body>
+  <form class="card" id="f">
+    <h1>Aarthi Clinic</h1>
+    <p class="sub">Velachery, Chennai · உங்களுக்கு நாங்க call பண்றோம்</p>
+
+    <label for="name">பெயர் / Name</label>
+    <input id="name" name="name" required autocomplete="name" placeholder="Rahul">
+
+    <label for="phone">Phone number</label>
+    <input id="phone" name="phone" required inputmode="tel" autocomplete="tel" placeholder="+91 63808 25292">
+
+    <label for="problem">என்ன பிரச்சனை? / What's the problem?</label>
+    <textarea id="problem" name="problem" placeholder="பல் வலி, skin allergy, fever…"></textarea>
+
+    <button type="submit" id="btn">Request a callback</button>
+    <p class="note">Submit பண்ணா, 5 விநாடில Aarthi உங்களுக்கு call பண்ணுவாங்க.</p>
+    <div class="out" id="out"></div>
+  </form>
+
+<script>
+// Public per-campaign webhook. Unauthenticated by design so a static form can post
+// to it — which also means anyone holding this token can trigger calls. Fine for a
+// demo; rotate the campaign token afterwards.
+const ENDPOINT = "https://app.snapserve.ai/api/webhooks/lead/93c4d002-1cbf-4368-9714-3203c9a8b1ec";
+
+const f = document.getElementById('f');
+const btn = document.getElementById('btn');
+const out = document.getElementById('out');
+
+f.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  btn.disabled = true; btn.textContent = 'Sending…';
+  out.className = 'out';
+
+  // Normalise to E.164 — the webhook rejects anything it can't read as a phone.
+  let phone = document.getElementById('phone').value.replace(/[\s-()]/g,'');
+  if (/^[6-9]\d{9}$/.test(phone)) phone = '+91' + phone;
+  else if (/^91[6-9]\d{9}$/.test(phone)) phone = '+' + phone;
+
+  try {
+    const res = await fetch(ENDPOINT, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        name: document.getElementById('name').value,
+        phone,
+        problem: document.getElementById('problem').value,
+      }),
+    });
+    const text = await res.text();
+    if (res.ok) {
+      out.className = 'out ok';
+      out.innerHTML = '<div class="ring">📞 உங்க phone ring ஆகப்போகுது…</div>' +
+                      '<div style="margin-top:6px;color:var(--muted)">Aarthi is calling ' + phone + ' now.</div>';
+      f.reset();
+    } else {
+      out.className = 'out bad';
+      out.textContent = 'Error ' + res.status + ': ' + text;
+    }
+  } catch (err) {
+    out.className = 'out bad';
+    out.textContent = 'Network error: ' + err.message;
+  } finally {
+    btn.disabled = false; btn.textContent = 'Request a callback';
+  }
+});
+</script>
+</body>
+</html>
